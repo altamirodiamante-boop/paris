@@ -1,0 +1,20 @@
+PARIS · ROTEIRO 29 NOV – 03 DEZ 2026 (app off-line para iPhone)
+
+1) Crie um repositório PÚBLICO no GitHub chamado: paris
+2) Envie estes 7 arquivos para a raiz (⋯ → Upload files → Commit changes):
+   index.html, sw.js, manifest.json, icon-180.png, icon-192.png, icon-512.png, LEIA-ME.txt
+3) Settings → Pages → Branch: main, /(root) → Save. Espere 1–2 min.
+4) No Safari: https://SEU-USUARIO.github.io/paris/
+   Compartilhar → Adicionar à Tela de Início. Abra pelo ícone uma vez com internet.
+
+INGRESSOS (NÃO vão para o GitHub)
+Os ingressos têm QR Code e nome de vocês. Um site no GitHub Pages é público,
+então eles ficam guardados só no iPhone:
+- Salve as imagens do arquivo ingressos-paris.zip no app Arquivos.
+- No app instalado, em Ingressos, toque em "+ Adicionar" em cada cartão e
+  escolha as imagens daquele ingresso.
+- Depois disso aparecem sem internet. Faça isso pelo ícone instalado,
+  não pelo Safari (são armazenamentos separados).
+- Guarde também os PDFs originais no Arquivos, por segurança.
+
+Para atualizar o app no futuro: troque o index.html e mude 'paris-v1' em sw.js para 'paris-v2'.
