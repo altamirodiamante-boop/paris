@@ -4,6 +4,9 @@
 .ticket .thumbs{display:flex;gap:6px;overflow:auto}.ticket .thumbs img{height:210px;width:auto;max-width:100%;object-fit:contain;background:#f4f2ef;border-radius:10px;cursor:zoom-in}
 .ticket .empty{height:150px;display:grid;place-content:center;text-align:center;background:#f6f0ec;border:2px dashed #e2d2cb;border-radius:12px;color:#8a7c78;font-size:13px}
 .ticket .del{background:#eee6e2!important;color:#682f39!important}.ticket input{display:none}
+.ticket .tw{position:relative;flex:0 0 auto}.ticket .x{position:absolute;bottom:6px;right:6px;width:30px;height:30px;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(0,0,0,.55)!important;color:#fff!important;font-size:14px!important;line-height:30px}
+.ticket .empty.pdf{width:150px;height:210px;padding:10px;gap:6px;cursor:pointer;word-break:break-word}.ticket .empty.pdf b{display:block;color:#682f39;font-size:13px}
+#viewer .vpdf{display:block;width:100%;margin:0 0 10px;padding:16px;border:0;border-radius:12px;background:#682f39;color:#fff;font-weight:800;font-size:16px}
 #viewer{position:fixed;inset:0;background:#fff;z-index:99;display:none;flex-direction:column}#viewer.on{display:flex}
 #viewer .vbar{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:#682f39;color:#fff;font-weight:700}
 #viewer .vbar button{background:#fff;color:#682f39;border:0;border-radius:10px;padding:9px 14px;font-weight:800;font-size:15px}
@@ -37,6 +40,8 @@ function tx(mode){return db().then(function(d){return d.transaction('files',mode
 function all(){return tx('readonly').then(function(st){return new Promise(function(res){var q=st.getAll();q.onsuccess=function(){res(q.result||[])};q.onerror=function(){res([])};});});}
 function add(rec){return tx('readwrite').then(function(st){return new Promise(function(res,rej){var q=st.add(rec);q.onsuccess=res;q.onerror=function(){rej(q.error)};});});}
 function delSlot(slot){return all().then(function(list){return tx('readwrite').then(function(st){list.filter(function(r){return r.slot===slot}).forEach(function(r){st.delete(r.key)});return new Promise(function(res){st.transaction.oncomplete=res;st.transaction.onerror=res;});});});}
+function short(n){n=String(n||'arquivo').replace(/\.pdf$/i,'');return n.length>22?n.slice(0,20)+'…':n;}
+function delKey(k){return tx('readwrite').then(function(st){return new Promise(function(res){var q=st.delete(k);q.onsuccess=res;q.onerror=res;});});}
 function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
 var urls=[];
 function render(){
@@ -46,7 +51,8 @@ function render(){
   g.innerHTML=SLOTS.map(function(s){
    var f=list.filter(function(r){return r.slot===s.id}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'',undefined,{numeric:true})});
    var th=f.map(function(r){var u=URL.createObjectURL(r.blob);urls.push(u);
-     return r.type==='application/pdf'?'<div class="empty" data-open="'+s.id+'" style="min-width:150px">📄 '+esc(r.name)+'<br>toque para abrir</div>':'<img src="'+u+'" alt="'+esc(r.name)+'" data-open="'+s.id+'">';}).join('');
+     var x='<button class="x" data-rm="'+r.key+'" aria-label="Remover">✕</button>';
+     return '<div class="tw">'+(r.type==='application/pdf'?'<div class="empty pdf" data-key="'+r.key+'">📄<b>'+esc(short(r.name))+'</b>toque para abrir</div>':'<img src="'+u+'" alt="'+esc(r.name)+'" data-key="'+r.key+'">')+x+'</div>';}).join('');
    return '<article class="ticket">'+(f.length?'<div class="thumbs">'+th+'</div>':'<div class="empty">Nenhum arquivo ainda</div>')+
     '<h3>'+esc(s.t)+'</h3><p>'+esc(s.d)+(f.length?' · '+f.length+' arquivo(s)':'')+'</p>'+
     (f.length?'<button data-open="'+s.id+'">🔍 Ver em tela cheia</button>':'')+
@@ -59,17 +65,24 @@ function render(){
    .then(render).catch(function(e){alert('Não consegui salvar o arquivo: '+e);});};});
   g.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){if(confirm('Remover os arquivos deste ingresso do iPhone?'))delSlot(b.dataset.del).then(render);};});
   g.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){openViewer(b.dataset.open,list);};});
+  g.querySelectorAll('[data-key]').forEach(function(b){b.onclick=function(){var r=list.filter(function(x){return String(x.key)===b.dataset.key})[0];if(r)openFile(r);};});
+  g.querySelectorAll('[data-rm]').forEach(function(b){b.onclick=function(e){e.stopPropagation();if(confirm('Remover este arquivo do iPhone?'))delKey(+b.dataset.rm).then(render);};});
  }).catch(function(){g.innerHTML='<p class="ticket-note">Este navegador não permite guardar ingressos. Abra pelo ícone instalado na Tela de Início.</p>';});
 }
+function pdfOpen(r){var u=URL.createObjectURL(r.blob);var w=window.open(u,'_blank');if(!w){location.href=u;}}
+function showViewer(title,files){
+ document.getElementById('vtitle').textContent=title;
+ document.getElementById('vbody').innerHTML='<div class="vhint">Aumente o brilho da tela e use dois dedos para ampliar o QR Code.</div>'+
+  files.map(function(r){if(r.type==='application/pdf')return '<button class="vpdf" data-vk="'+r.key+'">📄 Abrir '+esc(short(r.name))+'</button>';var u=URL.createObjectURL(r.blob);urls.push(u);return '<img src="'+u+'" alt="">';}).join('');
+ document.querySelectorAll('[data-vk]').forEach(function(b){b.onclick=function(){var r=files.filter(function(x){return String(x.key)===b.dataset.vk})[0];if(r)pdfOpen(r);};});
+ document.getElementById('viewer').classList.add('on');document.body.style.overflow='hidden';
+}
+function openFile(r){if(r.type==='application/pdf')pdfOpen(r);else showViewer(r.name,[r]);}
 function openViewer(slot,list){
  var s=SLOTS.filter(function(x){return x.id===slot})[0];
  var f=list.filter(function(r){return r.slot===slot}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'',undefined,{numeric:true})});
- var pdf=f.filter(function(r){return r.type==='application/pdf'});
- if(pdf.length&&pdf.length===f.length){window.open(URL.createObjectURL(pdf[0].blob),'_blank');return;}
- document.getElementById('vtitle').textContent=s.t;
- document.getElementById('vbody').innerHTML='<div class="vhint">Aumente o brilho da tela e use dois dedos para ampliar o QR Code.</div>'+
-  f.filter(function(r){return r.type!=='application/pdf'}).map(function(r){var u=URL.createObjectURL(r.blob);urls.push(u);return '<img src="'+u+'" alt="">';}).join('');
- document.getElementById('viewer').classList.add('on');document.body.style.overflow='hidden';
+ if(f.length===1)return openFile(f[0]);
+ showViewer(s.t,f);
 }
 document.getElementById('vclose').onclick=function(){document.getElementById('viewer').classList.remove('on');document.body.style.overflow='';};
 
